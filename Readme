@@ -1,0 +1,26 @@
+# Engulfment Operator for Differential Evolution
+
+Reference implementation for the paper:
+"Engulfment: A Stagnation-Triggered Centroid-Covariance Operator
+Complementing Adaptive Differential Evolution on Nested
+Multimodal Landscapes"
+
+Author: ONANA NEME Blaise Joseph
+ORCID: 0009-0001-8521-6163
+
+## Idea
+A spatially coherent cluster of individuals is swallowed as one
+prey: its fitness-weighted centroid is evaluated, then digestion
+samples around it according to the cluster covariance.
+The operator fires only after S=4 stagnant generations.
+
+## Files
+- engulfment.py: the engulfment operator
+- benchmarks.py: test functions
+- run_experiments.py: jDE with and without engulfment
+
+## Usage
+python run_experiments.py --function griewank --runs 30
+
+## Requirements
+numpy, scipy
