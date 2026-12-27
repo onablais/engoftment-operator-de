@@ -1,0 +1,57 @@
+import argparse
+import numpy as np
+from scipy import stats
+from benchmarks import FUNCTIONS
+from engulfment import engulfment_event
+
+def run(func, lo, hi, seed, hybrid, D=10, budget=8000, NP=32, S=4):
+    rng = np.random.default_rng(seed)
+    evals = 0
+    def ev(u):
+        return func(lo + (hi - lo) * np.clip(u, 0, 1))
+    pop = rng.random((NP, D))
+    fit = np.array([ev(p) for p in pop]); evals = NP
+    F = np.full(NP, 0.5); CR = np.full(NP, 0.9)
+    best_prev = fit.min(); stag = 0
+    while evals < budget:
+        for i in range(NP):
+            if evals >= budget:
+                break
+            Fi, CRi = F[i], CR[i]
+            if rng.random() < 0.1:
+                Fi = 0.1 + 0.9 * rng.random()
+            if rng.random() < 0.1:
+                CRi = rng.random()
+            idx = [j for j in range(NP) if j != i]
+            a, b, c = rng.choice(idx, 3, replace=False)
+            mutant = np.clip(pop[a] + Fi * (pop[b] - pop[c]), 0, 1)
+            cross = rng.random(D) < CRi
+            cross[rng.integers(D)] = True
+            trial = np.where(cross, mutant, pop[i])
+            ft = ev(trial); evals += 1
+            if ft < fit[i]:
+                pop[i] = trial; fit[i] = ft; F[i], CR[i] = Fi, CRi
+        if hybrid:
+            if fit.min() < best_prev - 1e-12:
+                best_prev = fit.min(); stag = 0
+            else:
+                stag += 1
+                if stag >= S:
+                    evals = engulfment_event(pop, fit, ev, rng,
+                                              budget=budget, evals=evals)
+                    stag = 0; best_prev = fit.min()
+    return fit.min()
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--function", default="griewank")
+    parser.add_argument("--runs", type=int, default=30)
+    args = parser.parse_args()
+    func, lo, hi = FUNCTIONS[args.function]
+    hy = [run(func, lo, hi, s, True) for s in range(args.runs)]
+    jd = [run(func, lo, hi, s, False) for s in range(args.runs)]
+    p = stats.mannwhitneyu(hy, jd, alternative="less").pvalue
+    print(args.function,
+          "jDE+engulfment median", float(np.median(hy)),
+          "jDE median", float(np.median(jd)),
+          "p", round(float(p), 4))
